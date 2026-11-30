@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A download that ends before the declared `Content-Length` now raises `ArtifactsNotAvailableError` (CLI exit 2, retryable) instead of an integrity error ([#193](https://github.com/letsrevel/euinvoice/issues/193)).
+
 ## [0.2.2] - 2026-10-31
 
 ### Added

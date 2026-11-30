@@ -320,16 +320,27 @@ def _open_url(url: str) -> t.BinaryIO:
 def _download(source: Source, dest: Path) -> None:
     """Stream ``source.url`` into ``dest`` and verify its sha256."""
     digest = hashlib.sha256()
+    received = 0
+    declared: int | None = None
     try:
         with _open_url(source.url) as response, dest.open("wb") as out:
+            headers = getattr(response, "headers", None)  # absent on bare file-like test doubles
+            length = headers.get("Content-Length") if headers is not None else None
+            declared = int(length) if isinstance(length, str) and length.isdigit() else None
             while chunk := response.read(_CHUNK):
+                received += len(chunk)
                 digest.update(chunk)
                 out.write(chunk)
-    except OSError as exc:  # URLError, HTTPError and TimeoutError are OSErrors
+    except (OSError, http.client.IncompleteRead) as exc:  # URLError, HTTPError and TimeoutError are OSErrors
         raise ArtifactsNotAvailableError(
             f"{source.name} {source.version}: could not download {source.url}: {exc}. "
             f"Check the network and run `{FETCH_COMMAND}` again."
         ) from exc
+    if declared is not None and received < declared:  # more than declared is left to the digest check
+        raise ArtifactsNotAvailableError(
+            f"{source.name} {source.version}: could not download {source.url}: connection closed after "
+            f"{received} of {declared} bytes. Check the network and run `{FETCH_COMMAND}` again."
+        )
     if digest.hexdigest() != source.sha256:
         raise ArtifactIntegrityError(
             f"{source.name} {source.version}: sha256 of {source.url} is {digest.hexdigest()}, "
