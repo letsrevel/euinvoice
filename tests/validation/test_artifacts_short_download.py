@@ -83,3 +83,17 @@ def test_missing_or_malformed_content_length_is_ignored(
     _serve_with_length(monkeypatch, ARCHIVE, declared)
     artifacts.fetch(root=tmp_path, sources={DEMO: make_source(DEMO, ARCHIVE)})
     assert (tmp_path / DEMO / "1.0").is_dir()
+
+
+def test_incomplete_read_is_not_available(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Truncating(_Response):
+        def read(self, size: int | None = -1) -> bytes:
+            raise http.client.IncompleteRead(b"partial", 5)
+
+    monkeypatch.setattr(artifacts, "_open_url", lambda url: Truncating(b"", str(len(ARCHIVE))))
+
+    with pytest.raises(ArtifactsNotAvailableError) as info:
+        artifacts.fetch(root=tmp_path, sources={DEMO: make_source(DEMO, ARCHIVE)})
+
+    assert artifacts.FETCH_COMMAND in str(info.value)
+    assert list((tmp_path / DEMO).iterdir()) == []
