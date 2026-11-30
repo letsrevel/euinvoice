@@ -326,7 +326,7 @@ def _download(source: Source, dest: Path) -> None:
         with _open_url(source.url) as response, dest.open("wb") as out:
             headers = getattr(response, "headers", None)  # absent on bare file-like test doubles
             length = headers.get("Content-Length") if headers is not None else None
-            declared = int(length) if isinstance(length, str) and length.isdigit() else None
+            declared = int(length) if isinstance(length, str) and length.isascii() and length.isdigit() else None
             while chunk := response.read(_CHUNK):
                 received += len(chunk)
                 digest.update(chunk)

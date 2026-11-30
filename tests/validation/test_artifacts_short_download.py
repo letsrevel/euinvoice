@@ -76,7 +76,7 @@ def test_longer_than_declared_stays_integrity_error(tmp_path: Path, monkeypatch:
         artifacts.fetch(root=tmp_path, sources={DEMO: make_source(DEMO, ARCHIVE)})
 
 
-@pytest.mark.parametrize("declared", [None, "", "abc", "-1"])
+@pytest.mark.parametrize("declared", [None, "", "abc", "-1", "\u00b2"])
 def test_missing_or_malformed_content_length_is_ignored(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, declared: str | None
 ) -> None:
