@@ -119,6 +119,7 @@ jobs:
   discord:
     needs: [build, pypi]
     runs-on: ubuntu-24.04
+    continue-on-error: true # best effort: the release is already published
     steps:
       - uses: actions/checkout@v7
         with:
