@@ -5,7 +5,9 @@ name: Release
 #   2. builds sdist + wheel,
 #   3. tags + creates the GitHub release (notes = curated CHANGELOG section),
 #   4. publishes to PyPI via Trusted Publishing (OIDC; no API token stored anywhere),
-#   5. once the package is on PyPI, dispatches the docs deploy for the tag.
+#   5. once the package is on PyPI, dispatches the docs deploy for the tag,
+#   6. once the package is on PyPI, posts the release to Discord #euinvoice (best effort: never fails the release;
+#      a manual run with a version previews the message in the log without posting).
 # Unlike revel-backend there is no separate publish workflow, so no GitHub App token is needed:
 # everything happens in one run, and the GITHUB_TOKEN's "no downstream workflows" rule is moot.
 #
@@ -16,6 +18,12 @@ on:
   pull_request:
     types: [closed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      discord_preview_version:
+        description: Version (e.g. 0.2.2) whose Discord message to print. Posts nothing, releases nothing.
+        required: true
+        type: string
 
 concurrency:
   group: release
@@ -107,3 +115,38 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: gh workflow run docs.yaml --repo "$GITHUB_REPOSITORY" --ref main -f ref="v${VERSION}"
+
+  discord:
+    needs: [build, pypi]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          sparse-checkout: scripts/discord_release.py
+      - uses: actions/download-artifact@v8
+        with: { name: dist }
+      - name: Post the release to Discord (best effort)
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: python3 scripts/discord_release.py "$VERSION" release-notes.md || echo "::warning::Discord notification step failed (non-fatal)"
+
+  discord-preview:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Print the Discord payload (no post)
+        env:
+          VERSION: ${{ inputs.discord_preview_version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad version"; exit 1; }
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" {flag=1; next}
+            flag && /^## \[/ {exit}
+            flag {print}
+          ' CHANGELOG.md > release-notes.md
+          [ -s release-notes.md ] || { echo "::error::no CHANGELOG section for $VERSION"; exit 1; }
+          python3 scripts/discord_release.py "$VERSION" release-notes.md --dry-run
