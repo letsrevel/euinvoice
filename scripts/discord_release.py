@@ -10,6 +10,7 @@ nothing. The webhook carries its own name and avatar, so none are sent. ``allowe
 so the message cannot ping anyone.
 """
 
+import http.client
 import json
 import os
 import re
@@ -85,7 +86,7 @@ def post(webhook_url: str, payload: dict[str, t.Any]) -> bool:
     try:
         with urllib.request.urlopen(request, timeout=_TIMEOUT_S):  # ruff: ignore[suspicious-url-open-usage]
             return True
-    except (urllib.error.URLError, OSError) as exc:
+    except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as exc:
         print(f"::warning::Discord notification failed (non-fatal): {exc}")
         return False
 
@@ -97,8 +98,12 @@ def main(argv: list[str]) -> int:
         print("usage: discord_release.py VERSION NOTES_FILE [--dry-run]", file=sys.stderr)
         return 2
     version, notes_file = args
-    with open(notes_file, encoding="utf-8") as fh:
-        notes = fh.read()
+    try:
+        with open(notes_file, encoding="utf-8") as fh:
+            notes = fh.read()
+    except OSError as exc:
+        print(f"::warning::cannot read {notes_file} (non-fatal): {exc}")
+        return 0
     payload = build_payload(version, notes, os.environ.get("GITHUB_REPOSITORY", "letsrevel/euinvoice"))
     if "--dry-run" in argv:
         print(json.dumps(payload, indent=2, ensure_ascii=False))

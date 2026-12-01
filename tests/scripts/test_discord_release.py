@@ -120,3 +120,12 @@ def test_post_sends_json_to_webhook(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_bad_usage_exits_2() -> None:
     assert dr.main([]) == 2
+
+
+def test_malformed_webhook_url_and_missing_notes_are_non_fatal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "not a url")
+    assert dr.main(["0.2.2", _notes_file(tmp_path)]) == 0
+    assert dr.main(["0.2.2", str(tmp_path / "missing.md")]) == 0
+    assert capsys.readouterr().out.count("::warning::") == 2
