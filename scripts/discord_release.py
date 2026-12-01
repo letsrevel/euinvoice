@@ -77,13 +77,13 @@ def build_payload(version: str, notes: str, repo: str) -> dict[str, t.Any]:
 
 def post(webhook_url: str, payload: dict[str, t.Any]) -> bool:
     """POST the payload to Discord; return whether it was accepted."""
-    request = urllib.request.Request(  # ruff: ignore[suspicious-url-open-usage] - the URL is our own https webhook secret
-        webhook_url,
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "User-Agent": "euinvoice-release"},
-        method="POST",
-    )
     try:
+        request = urllib.request.Request(  # ruff: ignore[suspicious-url-open-usage] - the URL is our own https webhook secret
+            webhook_url,
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", "User-Agent": "euinvoice-release"},
+            method="POST",
+        )
         with urllib.request.urlopen(request, timeout=_TIMEOUT_S):  # ruff: ignore[suspicious-url-open-usage]
             return True
     except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as exc:
