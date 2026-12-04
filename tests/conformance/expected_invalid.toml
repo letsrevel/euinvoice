@@ -309,7 +309,7 @@ file = "XML-Rechnung/UBL/not_validating_full_invoice_based_onTest_EeISI_300_CENf
 outcome = "reads"
 rules = ["BR-CO-10", "BR-CO-15", "PEPPOL-COMMON-R055", "PEPPOL-EN16931-CL008", "PEPPOL-EN16931-P0105", "PEPPOL-EN16931-R002", "PEPPOL-EN16931-R120"]
 upstream = ["BR-CO-10", "BR-CO-15", "PEPPOL-COMMON-R055", "PEPPOL-EN16931-CL008", "PEPPOL-EN16931-P0105", "PEPPOL-EN16931-R002", "PEPPOL-EN16931-R120"]
-reason = "Upstream marks it not validating (file name). It fails BR-CO-10 (BT-106 = \u03a3 BT-131) and BR-CO-15 (BT-112 = BT-109 + BT-110), and under its Peppol BT-24 also PEPPOL-COMMON-R055 (Dutch organisation identification number, schemeID 0190, MUST be 20 digits; its BT-46 is 'Buyer identifier'; the rule is new in peppol-bis 3.1.0), PEPPOL-EN16931-CL008 (EAS code list), P0105 (category O with VATEX-EU-O), R002 (at most one note) and R120 (line net amount); the round trip keeps exactly those findings."
+reason = "Upstream marks it not validating (file name). It fails BR-CO-10 (BT-106 = \u03a3 BT-131) and BR-CO-15 (BT-112 = BT-109 + BT-110), and under its Peppol BT-24 also PEPPOL-COMMON-R055 (Dutch organisation identification number, schemeID 0190, MUST be 20 digits; its BT-46 is 'Buyer identifier'; the rule is fatal since peppol-bis 3.1.0, a warning in 3.0.21), PEPPOL-EN16931-CL008 (EAS code list), P0105 (category O with VATEX-EU-O), R002 (at most one note) and R120 (line net amount); the round trip keeps exactly those findings."
 link = "https://github.com/ZUGFeRD/corpus/blob/02d4b5684738cb2d9faac2cec6599dc0e86c16d5/XML-Rechnung/UBL/not_validating_full_invoice_based_onTest_EeISI_300_CENfullmodel.ubl.xml"
 
 [[sample]]
@@ -780,7 +780,7 @@ source = "zugferd-corpus"
 file = "XML-Rechnung/UBL/not_validating_full_invoice_based_onTest_EeISI_300_CENfullmodel.ubl.xml"
 outcome = "reads"
 rules = ["BR-CO-10", "BR-CO-15", "PEPPOL-COMMON-R055", "PEPPOL-EN16931-CL008", "PEPPOL-EN16931-R002", "PEPPOL-EN16931-R120"]
-reason = "Upstream marks it not validating (file name): it fails BR-CO-10 and BR-CO-15, and under its Peppol BT-24 PEPPOL-COMMON-R055 (new in peppol-bis 3.1.0), PEPPOL-EN16931-CL008, R002 and R120 in CII as in UBL (see its [[sample]] entry). P0105 is in PEPPOL-EN16931-UBL.sch only."
+reason = "Upstream marks it not validating (file name): it fails BR-CO-10 and BR-CO-15, and under its Peppol BT-24 PEPPOL-COMMON-R055 (fatal since peppol-bis 3.1.0, a warning in 3.0.21), PEPPOL-EN16931-CL008, R002 and R120 in CII as in UBL (see its [[sample]] entry). P0105 is in PEPPOL-EN16931-UBL.sch only."
 
 [[cross_syntax]]
 source = "zugferd-corpus"

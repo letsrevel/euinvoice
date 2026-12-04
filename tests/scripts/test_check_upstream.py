@@ -180,6 +180,13 @@ def test_new_peppol_release_notes_entry_is_drift(capsys: pytest.CaptureFixture[s
     assert "DRIFT      peppol-bis: pinned 3.1.0, upstream has release notes now start with _version_3_1_1_hotfix" in out
 
 
+def test_hotfix_that_keeps_the_pinned_version_number_is_drift(capsys: pytest.CaptureFixture[str]) -> None:
+    # Peppol hotfixes keep the version number and are not tagged: only the heading shows them.
+    code, out = run({**CURRENT, PEPPOL_NOTES: b'<h2 id="_version_3_1_0_hotfix">'}, capsys)
+    assert code == 1
+    assert "release notes now start with _version_3_1_0_hotfix" in out
+
+
 @pytest.mark.parametrize("heading", ["_version_3_0_22_hotfix", "_version_3_1_0"])
 def test_peppol_release_notes_at_or_behind_the_pin_are_not_drift(
     heading: str, capsys: pytest.CaptureFixture[str]

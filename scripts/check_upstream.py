@@ -99,11 +99,12 @@ CHECKS: dict[str, tuple[Check, ...]] = {
     "xrechnung-schematron": _releases("itplr-kosit/xrechnung-schematron", "v"),
     "xrechnung-testsuite": _releases("itplr-kosit/xrechnung-testsuite", "v"),
     "xrechnung-validator-configuration": _releases("itplr-kosit/validator-configuration-xrechnung", "v"),
-    # Peppol tags its releases since 3.0.22 (3.1.0 is tag 3.1.0), so the tag is the authority: "a tag above
-    # the pinned version" is drift. The docs.peppol.eu rule file is NOT compared by hash any more: the docs site
-    # lags the tags (2026-12-04: it still serves the 3.0.22 file and release notes while the pin is 3.1.0), so a
-    # hash of the pinned file can never match it. The release-notes heading only counts when it is AHEAD of the
-    # pin (an announced release without a tag yet, as 3.0.21 was); a lagging heading is not drift.
+    # Peppol now tags its releases (3.1.0 is tag 3.1.0; 3.0.21 was tagged later, not at the old pin), so
+    # the tag is the authority: "a tag above the pinned version" is drift. The docs.peppol.eu rule file is
+    # NOT compared by hash any more: the docs site lags the tags (2026-12-04: it still serves the 3.0.22
+    # file and release notes while the pin is 3.1.0), so a hash of the pinned file can never match it. The
+    # release-notes heading only counts when it is AHEAD of the pin (an announced release without a tag
+    # yet, as 3.0.21 was); a lagging heading is not drift.
     "peppol-bis": (
         Check("release-notes", url=f"{PEPPOL_DOCS}/release-notes/"),
         Check("newer-tag", repo="OpenPEPPOL/peppol-bis-invoice-3"),
@@ -246,11 +247,16 @@ def _check_releases(source: Source, check: Check, fetch: Get) -> list[tuple[Kind
     ]
 
 
-def _check_newer_tag(source: Source, check: Check, fetch: Get) -> list[tuple[Kind, str]]:
-    url = f"{check.api}/repos/{check.repo}/tags?{_FIRST_PAGE[check.api]}"
+def _pinned_tuple(source: Source) -> tuple[int, ...]:
     pinned = _version_tuple(source.version)
     if pinned is None:
         raise UpstreamError(f"pinned version {source.version!r} is not numeric")
+    return pinned
+
+
+def _check_newer_tag(source: Source, check: Check, fetch: Get) -> list[tuple[Kind, str]]:
+    url = f"{check.api}/repos/{check.repo}/tags?{_FIRST_PAGE[check.api]}"
+    pinned = _pinned_tuple(source)
     names = [_field(tag, "name", url) for tag in _list(_json(fetch, url), url)]
     newest = max(((v, name) for name in names if (v := _version_tuple(name))), default=None)
     return [("DRIFT", f"tag {newest[1]}")] if newest and newest[0] > pinned else []
@@ -273,12 +279,13 @@ def _check_release_notes(source: Source, check: Check, fetch: Get) -> list[tuple
     match = _RELEASE_NOTES_H2.search(fetch(check.url).decode("utf-8", "replace"))
     if match is None:
         raise UpstreamError(f'no <h2 id="_version_..."> heading in {check.url}')
-    pinned = _version_tuple(source.version)
-    if pinned is None:
-        raise UpstreamError(f"pinned version {source.version!r} is not numeric")
-    # "_version_3_0_22_hotfix" -> (3, 0, 22): the suffix after the numbers is dropped.
-    announced = _version_tuple(match.group(2).replace("_", "."))
-    return [("DRIFT", f"release notes now start with {match.group(1)}")] if announced and announced > pinned else []
+    pinned = _pinned_tuple(source)
+    # "_version_3_0_22_hotfix" -> (3, 0, 22): the suffix after the numbers is dropped for the comparison.
+    announced = _version_tuple(match.group(2).replace("_", ".")) or pinned  # group 2 is always numeric
+    # A hotfix keeps the version number (Peppol: "_version_3_1_0_hotfix"), so the pinned numbers with a suffix
+    # also count as drift: the pinned tag may have been moved or its rules changed.
+    hotfix_of_pin = announced == pinned and match.group(1) != "_version_" + source.version.replace(".", "_")
+    return [("DRIFT", f"release notes now start with {match.group(1)}")] if announced > pinned or hotfix_of_pin else []
 
 
 _STRATEGIES: dict[Strategy, t.Callable[[Source, Check, Get], list[tuple[Kind, str]]]] = {

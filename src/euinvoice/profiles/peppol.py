@@ -49,7 +49,8 @@ numbers: UBL / CII):
 * R121 (472 / 427): the item price base quantity (BT-149), when given, is above zero.
 
 Not pre-flighted: rules the writers satisfy by construction (R006, R043, R044, R051, R053, R080, R100,
-R101) or that CEN rules already report (R054/R055 with BR-53 and BR-CO-15), R040, R046 and R120 (decimal
+R101, and the R141-R276 exactly-one cardinality rules new in 3.1.0, which R001, R010 and R020 cover) or
+that CEN rules already report (R054/R055 with BR-53 and BR-CO-15), R040, R046 and R120 (decimal
 arithmetic with a slack; ``calc`` and the Schematron own them), R130, and the ``P``, ``CL``, ``F``,
 ``COMMON`` and national rules. The Schematron run by ``validate()`` reports them all.
 

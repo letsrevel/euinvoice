@@ -1,4 +1,4 @@
-"""The Peppol BIS Billing 3.0 profile against the pinned peppol-bis 3.0.21 artifacts (``make conformance``).
+"""The Peppol BIS Billing 3.0 profile against the pinned peppol-bis 3.1.0 artifacts (``make conformance``).
 
 * The upstream examples (``rules/examples``) pass ``validate()`` under the profile, given or detected.
 * The ``rules/unit-UBL-PEPPOL`` vefa cases hold for the rule set ``validate()`` selects for the profile.
