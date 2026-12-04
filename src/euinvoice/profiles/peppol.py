@@ -1,6 +1,6 @@
 r"""Peppol BIS Billing 3.0: the OpenPeppol CIUS of EN 16931, in UBL and (optionally) CII.
 
-Identifiers (Peppol BIS Billing 3.0.21, docs.peppol.eu/poacc/billing/3.0/bis/ §13.2 "Profile 01 -
+Identifiers (Peppol BIS Billing 3.1.0, docs.peppol.eu/poacc/billing/3.0/bis/ §13.2 "Profile 01 -
 Billing"): BT-24 ``urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0``, BT-23
 ``urn:fdc:peppol.eu:2017:poacc:billing:01:1.0``. The pinned rules agree: PEPPOL-EN16931-R004 requires
 BT-24 to start with that value, and R007's ``$profile`` maps that BT-23 to profile ``01``. Syntaxes: UBL
@@ -9,7 +9,7 @@ invoices can register in the SMP to receive CII invoices alongside the mandatory
 against the Peppol rules like UBL, with the same BT-23 and BT-24, so the profile declares both.
 
 Pre-flight (``PEPPOL.preflight``, D5, D8): the ``fatal`` PEPPOL-EN16931-R\* rules of the pinned
-``rules/sch/PEPPOL-EN16931-UBL.sch`` / ``PEPPOL-EN16931-CII.sch`` (peppol-bis 3.0.21) that the model can
+``rules/sch/PEPPOL-EN16931-UBL.sch`` / ``PEPPOL-EN16931-CII.sch`` (peppol-bis 3.1.0) that the model can
 answer and that neither the model nor the CEN rules already enforce. Findings carry the official rule id,
 severity ``fatal`` (every rule below is ``flag="fatal"`` in both files) and source
 :data:`PREFLIGHT_SOURCE`; their location is a model path. Each rule follows the XPath of the target
@@ -17,39 +17,40 @@ syntax's binding, through what the writers in :mod:`euinvoice.syntax` emit, so t
 reports a ``fatal`` official id that the Schematron would not raise for the written document (line
 numbers: UBL / CII):
 
-* R001 (265 / 207): BT-23 present. R007 (266 / 208): BT-23, whitespace-normalized, is an approved
-  process. UBL's ``$profile`` (lines 18-29) approves billing ``01:1.0``, ``urn:peppol:france:billing:
+* R001 (326 / 265): BT-23 present. R007 (328 / 268): BT-23, whitespace-normalized, is an approved
+  process. UBL's ``$profile`` (lines 19-30) approves billing ``01:1.0``, ``urn:peppol:france:billing:
   regulated``, ``urn:peppol:france:billing:non-regulated`` and ``urn:peppol:bis:billing_with_response``;
-  CII's (lines 16-23) only ``01:1.0`` and ``billing_with_response``. A missing BT-23 fails both.
-* R002 (267 / 229). UBL: at most one ``cbc:Note``, unless seller and buyer postal country (BT-40, BT-55)
+  CII's (lines 20-27) only ``01:1.0`` and ``billing_with_response``. A missing BT-23 fails both.
+* R002 (330 / 312). UBL: at most one ``cbc:Note``, unless seller and buyer postal country (BT-40, BT-55)
   are both ``DE``. CII: at most one ``ram:IncludedNote`` and none with a ``ram:SubjectCode`` (BT-21), no
   exception. Only notes the writer emits count (the UBL writer drops a note with neither BT-21 nor BT-22
   text, the CII writer one with neither set).
-* R003 (268 / 213): UBL ``cbc:BuyerReference or cac:OrderReference/cbc:ID``, CII ``ram:BuyerReference or
+* R003 (334 / 278): UBL ``cbc:BuyerReference or cac:OrderReference/cbc:ID``, CII ``ram:BuyerReference or
   ram:BuyerOrderReferencedDocument/ram:IssuerAssignedID``. The UBL writer fills ``cac:OrderReference/
   cbc:ID`` with ``NA`` when only BT-14 is set (Peppol's guidance for that element), so in UBL a model with
   BT-14 but neither BT-10 nor BT-13 passes R003 and gets the ``warning``
   :data:`R003_NA_WARNING` instead (no purchase order reference is really given, and the same model
   fails R003 in CII). Without BT-10, BT-13 and BT-14, R003 is ``fatal`` in both.
-* R004 (269 / 209): BT-24, whitespace-normalized, starts with :data:`SPECIFICATION_IDENTIFIER` and has no
+* R004 (337 / 270): BT-24, whitespace-normalized, starts with :data:`SPECIFICATION_IDENTIFIER` and has no
   ``::``.
-* R005 (275 / 218): BT-6, when given, differs from BT-5.
-* R008 (241, UBL only; the CII file has no R008): no element without child elements and with only
+* R005 (354 / 290): BT-6, when given, differs from BT-5.
+* R008 (299, UBL only; the CII file has no R008): no element without child elements and with only
   whitespace text (``//*[not(*) and not(normalize-space())]``). Blank model text can end up in many
   elements, so this rule is checked on the UBL writer's output; its locations are XPaths, not model paths.
-* R010 (279 / 232): BT-49 present. R020 (283 / 235): BT-34 present.
-* R041 (287 / 238), R042 (290 / 242): a document or line level allowance or charge with a percentage
+* R010 (361 / 317): BT-49 present. R020 (366 / 321): BT-34 present.
+* R041 (372 / 326), R042 (377 / 332): a document or line level allowance or charge with a percentage
   needs a base amount, and one with a base amount needs a percentage.
-* R061 (304 / 259): payment means code (BT-81) ``49`` or ``59`` needs the mandate reference BT-89. UBL
+* R061 (400 / 360): payment means code (BT-81) ``49`` or ``59`` needs the mandate reference BT-89. UBL
   tests it per ``cac:PaymentMeans``; the writer repeats that element per credit transfer (BG-17) and puts
   the mandate in the first only (CEN UBL-SR-55 allows one), so in UBL more than one credit transfer
   fails R061 too.
-* R110 (312 / 262), R111 (315 / 265): a line period start (BT-134) is not before the invoicing period
+* R110 (413 / 366), R111 (419 / 372): a line period start (BT-134) is not before the invoicing period
   start (BT-73), a line period end (BT-135) not after its end (BT-74), when both are given.
-* R121 (356 / 303): the item price base quantity (BT-149), when given, is above zero.
+* R121 (472 / 427): the item price base quantity (BT-149), when given, is above zero.
 
 Not pre-flighted: rules the writers satisfy by construction (R006, R043, R044, R051, R053, R080, R100,
-R101) or that CEN rules already report (R054/R055 with BR-53 and BR-CO-15), R040, R046 and R120 (decimal
+R101, and the R141-R276 exactly-one cardinality rules new in 3.1.0, which R001, R010 and R020 cover) or
+that CEN rules already report (R054/R055 with BR-53 and BR-CO-15), R040, R046 and R120 (decimal
 arithmetic with a slack; ``calc`` and the Schematron own them), R130, and the ``P``, ``CL``, ``F``,
 ``COMMON`` and national rules. The Schematron run by ``validate()`` reports them all.
 

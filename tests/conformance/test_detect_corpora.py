@@ -67,7 +67,7 @@ EXPECTED: t.Final[dict[str, dict[Bucket, int]]] = {
         (*CII, CORE, "en16931"): 32,
         (*CII, XRECHNUNG, "xrechnung"): 6,
         (*CII, XRECHNUNG_1_2, None): 2,
-        (*CII, FACTURX_EXTENDED, "facturx-extended"): 3,
+        (*CII, FACTURX_EXTENDED, "facturx-extended"): 4,
         # Italian FatturaPA 1.2 (#121): fatturaPA/eigor/valid (8, one more is truncated below) and
         # fatturaPA/official/valid (6). No BT-24, no profile.
         (*FATTURAPA, None, None): 14,
@@ -122,7 +122,7 @@ def test_every_corpus_file_is_classified(source: artifacts.SourceName) -> None:
 def test_peppol_rule_unit_tests_are_rejected_as_non_invoices() -> None:
     rules = artifacts.fetch(["peppol-bis"])["peppol-bis"] / "rules"
     test_sets = [path for directory in sorted(rules.glob("unit-*")) for path in _xml_files(directory)]
-    assert len(test_sets) == 240
+    assert len(test_sets) == 250
     for path in test_sets:
         with pytest.raises(UnsupportedDocumentError, match=re.escape(f"root element '{{{_xml.VEFA}}}testSet'")):
             detect(path.read_bytes())

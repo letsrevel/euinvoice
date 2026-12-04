@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The `peppol-bis` pin moves from the untagged commit `806866bd` (3.0.21) to the OpenPeppol tag `3.1.0` (commit
+  `35f81dfd`, 2026-12-02). 3.1.0 adds rules to the pinned Schematron: for UBL, exactly-one cardinality rules such as
+  R219 and R229 (one `cbc:EndpointID` per buyer and seller); a P0112
+  that now restricts invoice type codes 389 and 326 to German parties (and 384 to German or Slovak ones); and the
+  GS1 check of PEPPOL-COMMON-R040 no longer applies to the delivery location and the item standard identifier in CII and now requires exactly 13 digits. PEPPOL-COMMON-R054, R055 (Dutch 0190 identifiers are 20 digits), R056-1, R056-2 and R057 are raised from warning to fatal. The
+  `zugferd-corpus` pin moves from `82e886fb2136` to `02d4b5684738` (2026-11-19): one new sample, the EXTENDED
+  `EXTENDED_comprehensive.xml`. The bundled CEN 1.3.17 Schematron in Peppol 3.1.0 is not used: `cen-ubl` and `cen-cii`
+  stay at 1.3.16 ([#147](https://github.com/letsrevel/euinvoice/issues/147)).
+  ([#176](https://github.com/letsrevel/euinvoice/issues/176), [#192](https://github.com/letsrevel/euinvoice/issues/192))
+- The nightly upstream check for `peppol-bis` no longer compares the rule file on docs.peppol.eu to a hash: the docs
+  site lags the tags, so the hash of a tagged pin never matches it. The tag is the authority, and a release-notes
+  heading counts as drift only when it is ahead of the pin.
+
 ### Fixed
 
 - A download that ends before the declared `Content-Length` now raises `ArtifactsNotAvailableError` (CLI exit 2, retryable) instead of an integrity error ([#193](https://github.com/letsrevel/euinvoice/issues/193)).

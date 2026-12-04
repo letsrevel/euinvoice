@@ -61,11 +61,11 @@ SVRL: t.Final = "http://purl.oclc.org/dsdl/svrl"
 """Schematron Validation Report Language (ISO/IEC 19757-3 Annex D), the output of every compiled rule set.
 
 Verified as the ``svrl`` namespace of the pinned CEN ``EN16931-UBL-validation.xslt`` /
-``EN16931-CII-validation.xslt`` (1.3.16), the SchXslt-compiled Peppol 3.0.21 stylesheets and the
+``EN16931-CII-validation.xslt`` (1.3.16), the SchXslt-compiled Peppol 3.1.0 stylesheets and the
 XRechnung 2.6.0 ``XRechnung-*-validation.xsl``.
 """
 SCHEMATRON: t.Final = "http://purl.oclc.org/dsdl/schematron"
-"""ISO Schematron (ISO/IEC 19757-3), the default namespace of the pinned Peppol 3.0.21 ``rules/sch/*.sch``."""
+"""ISO Schematron (ISO/IEC 19757-3), the default namespace of the pinned Peppol 3.1.0 ``rules/sch/*.sch``."""
 XSLT: t.Final = "http://www.w3.org/1999/XSL/Transform"
 """XSLT, the namespace of every compiled rule set."""
 FACTURX_XMP: t.Final = "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#"

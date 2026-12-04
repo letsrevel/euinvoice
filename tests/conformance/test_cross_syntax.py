@@ -16,7 +16,7 @@ rule ids of the T output and, for a tracked gap, the exact BT ids that differ (`
 
 Validation profile of the T output: the profile of X (as in the harness) when it supports T and has pinned rules,
 else EN 16931 core. Peppol BIS pins both ``PEPPOL-EN16931-UBL.sch`` and ``PEPPOL-EN16931-CII.sch`` (peppol-bis
-3.0.21), so the CII output of a Peppol sample runs the CEN and Peppol CII rules. The Factur-X levels are CII only (and
+3.1.0), so the CII output of a Peppol sample runs the CEN and Peppol CII rules. The Factur-X levels are CII only (and
 their Schematron is not pinned, #42), so their UBL output runs the CEN UBL rules.
 """
 
