@@ -72,7 +72,7 @@ UNIT_UBL_PEPPOL = cached_files("rules/unit-UBL-PEPPOL/*.xml")
 
 def test_parametrized_inputs_are_complete() -> None:
     directory = artifacts.fetch(["peppol-bis"])["peppol-bis"]
-    assert (len(EXAMPLES), len(UNIT_UBL_PEPPOL)) == (10, 62)
+    assert (len(EXAMPLES), len(UNIT_UBL_PEPPOL)) == (10, 67)
     assert sorted(directory.glob("rules/examples/*.xml")) == EXAMPLES
     assert sorted(directory.glob("rules/unit-UBL-PEPPOL/*.xml")) == UNIT_UBL_PEPPOL
 

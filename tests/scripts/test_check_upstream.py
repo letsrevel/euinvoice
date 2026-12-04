@@ -15,14 +15,12 @@ from euinvoice.validation.artifacts import Source, load_manifest
 
 GH = "https://api.github.com/repos"
 CB = "https://codeberg.org/api/v1/repos"
-PEPPOL_SCH = "https://docs.peppol.eu/poacc/billing/3.0/files/PEPPOL-EN16931-UBL.sch"
 PEPPOL_NOTES = "https://docs.peppol.eu/poacc/billing/3.0/release-notes/"
 PEPPOL_TAGS = f"{GH}/OpenPEPPOL/peppol-bis-invoice-3/tags?per_page=100"
 CEN = f"{GH}/ConnectingEurope/eInvoicing-EN16931/releases?per_page=100"
 XR_SCH = f"{GH}/itplr-kosit/xrechnung-schematron/releases?per_page=100"
 SCHXSLT = f"{CB}/SchXslt/schxslt/releases?limit=50"
 
-SCH_BYTES = b"<schema>pinned peppol rules</schema>"
 FATTURAPA_AE = "https://www.agenziaentrate.gov.it/portale/documents/d/guest/schema_vfpr12_v1-2-3"
 FATTURAPA_SDI = "https://www.fatturapa.gov.it/export/documenti/fatturapa/v1.4/Schema_VFPR12_v1.2.3.xsd"
 XSD_BYTES = b"<xs:schema>pinned fatturapa</xs:schema>"
@@ -41,12 +39,11 @@ CURRENT: dict[str, t.Any] = {
     f"{GH}/itplr-kosit/validator-configuration-xrechnung/releases?per_page=100": [
         rel("v2026-08-31", "2026-08-31T10:00:00Z")
     ],
-    PEPPOL_SCH: SCH_BYTES,
-    PEPPOL_NOTES: b'<h1>Notes</h1><h2 id="_version_3_0_21">Version 3.0.21</h2><h2 id="_version_3_0_20_hotfix">',
-    # Real situation: 3.0.21 is pinned to an untagged commit, the newest tag is v3.0.20.
-    PEPPOL_TAGS: [{"name": "v3.0.20"}, {"name": "v3.0.19"}, {"name": "3.0.18"}, {"name": "not-a-version"}],
+    PEPPOL_NOTES: b'<h1>Notes</h1><h2 id="_version_3_1_0">Version 3.1.0</h2><h2 id="_version_3_0_22_hotfix">',
+    # The pin is the newest tag.
+    PEPPOL_TAGS: [{"name": "3.1.0"}, {"name": "3.0.22"}, {"name": "v3.0.20"}, {"name": "not-a-version"}],
     f"{GH}/ZUGFeRD/corpus": {"default_branch": "master"},
-    f"{GH}/ZUGFeRD/corpus/commits/master": {"sha": "82e886fb21369e3e83c1e97170a4ff406deceee7"},
+    f"{GH}/ZUGFeRD/corpus/commits/master": {"sha": "02d4b5684738cb2d9faac2cec6599dc0e86c16d5"},
     SCHXSLT: [rel("v1.10.1", "2024-10-18T16:51:57+02:00"), rel("v1.10", "2024-07-24T20:01:57+02:00")],
     FATTURAPA_AE: XSD_BYTES,
     FATTURAPA_SDI: XSD_BYTES,
@@ -54,16 +51,15 @@ CURRENT: dict[str, t.Any] = {
 
 
 @pytest.fixture(autouse=True)
-def _pinned_peppol_hash(monkeypatch: pytest.MonkeyPatch) -> None:
+def _pinned_fatturapa_hash(monkeypatch: pytest.MonkeyPatch) -> None:
     """Point the published-sha256 checks at synthetic bytes instead of the real published files."""
-    for name, payload in (("peppol-bis", SCH_BYTES), ("fatturapa-xsd", XSD_BYTES)):
-        checks = tuple(
-            cu.Check("published-sha256", url=c.url, sha256=hashlib.sha256(payload).hexdigest())
-            if c.strategy == "published-sha256"
-            else c
-            for c in cu.CHECKS[name]
-        )
-        monkeypatch.setitem(cu.CHECKS, name, checks)
+    checks = tuple(
+        cu.Check("published-sha256", url=c.url, sha256=hashlib.sha256(XSD_BYTES).hexdigest())
+        if c.strategy == "published-sha256"
+        else c
+        for c in cu.CHECKS["fatturapa-xsd"]
+    )
+    monkeypatch.setitem(cu.CHECKS, "fatturapa-xsd", checks)
 
 
 def fake(responses: dict[str, t.Any]) -> cu.Get:
@@ -85,11 +81,10 @@ def test_every_manifest_source_has_a_check() -> None:
     assert set(cu.CHECKS) == set(load_manifest())
 
 
-def test_peppol_hash_is_pinned_next_to_the_manifest_version() -> None:
-    # sha256 of rules/sch/PEPPOL-EN16931-UBL.sch at commit 806866bd (manifest peppol-bis 3.0.21).
-    assert load_manifest()["peppol-bis"].version == "3.0.21"
-    (check,) = (c for c in cu.CHECKS["peppol-bis"] if c.strategy == "published-sha256")
-    assert check.url == PEPPOL_SCH
+def test_peppol_is_checked_by_tag_and_release_notes_not_by_a_published_file_hash() -> None:
+    # docs.peppol.eu lags the tags, so a hash of the pinned rule file never matches it (#176, #192).
+    assert load_manifest()["peppol-bis"].version == "3.1.0"
+    assert [c.strategy for c in cu.CHECKS["peppol-bis"]] == ["release-notes", "newer-tag"]
 
 
 def test_fatturapa_checks_expect_the_pinned_sha256_at_the_pinned_url_and_its_mirror() -> None:
@@ -112,7 +107,7 @@ def test_up_to_date_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
     assert "DRIFT" not in out
     assert "ERROR" not in out
     assert "static     ubl-2_1 2.1" in out
-    assert "ok         peppol-bis 3.0.21" in out
+    assert "ok         peppol-bis 3.1.0" in out
     assert "0 source(s) behind upstream, 0 source(s) could not be checked." in out
 
 
@@ -169,16 +164,9 @@ def test_unexpected_release_payload_is_an_error(payload: t.Any, capsys: pytest.C
     assert run({**CURRENT, XR_SCH: payload}, capsys)[0] == 2
 
 
-def test_changed_peppol_rules_are_drift(capsys: pytest.CaptureFixture[str]) -> None:
-    code, out = run({**CURRENT, PEPPOL_SCH: b"<schema>3.0.22</schema>"}, capsys)
-    assert code == 1
-    assert f"DRIFT      peppol-bis: pinned 3.0.21, upstream has {PEPPOL_SCH} changed (sha256 " in out
-
-
-@pytest.mark.parametrize("missing", [PEPPOL_SCH, PEPPOL_NOTES])
-def test_peppol_docs_unreachable_is_an_error(missing: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_peppol_docs_unreachable_is_an_error(capsys: pytest.CaptureFixture[str]) -> None:
     responses = dict(CURRENT)
-    del responses[missing]
+    del responses[PEPPOL_NOTES]
     code, out = run(responses, capsys)
     assert code == 2
     assert "ERROR      peppol-bis: could not check upstream" in out
@@ -186,28 +174,37 @@ def test_peppol_docs_unreachable_is_an_error(missing: str, capsys: pytest.Captur
 
 
 def test_new_peppol_release_notes_entry_is_drift(capsys: pytest.CaptureFixture[str]) -> None:
-    notes = b'<h2 id="_version_3_0_22">Version 3.0.22</h2><h2 id="_version_3_0_21">'
+    notes = b'<h2 id="_version_3_1_1_hotfix">Version 3.1.1</h2><h2 id="_version_3_1_0">'
     code, out = run({**CURRENT, PEPPOL_NOTES: notes}, capsys)
     assert code == 1
-    assert "DRIFT      peppol-bis: pinned 3.0.21, upstream has release notes now start with _version_3_0_22" in out
+    assert "DRIFT      peppol-bis: pinned 3.1.0, upstream has release notes now start with _version_3_1_1_hotfix" in out
+
+
+@pytest.mark.parametrize("heading", ["_version_3_0_22_hotfix", "_version_3_1_0"])
+def test_peppol_release_notes_at_or_behind_the_pin_are_not_drift(
+    heading: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The docs site lags the tags: on 2026-12-04 it still opened with 3.0.22 while 3.1.0 was tagged and pinned.
+    code, out = run({**CURRENT, PEPPOL_NOTES: f'<h2 id="{heading}">'.encode()}, capsys)
+    assert code == 0, out
 
 
 def test_release_notes_without_version_headings_is_an_error(capsys: pytest.CaptureFixture[str]) -> None:
     assert run({**CURRENT, PEPPOL_NOTES: b"<html>maintenance</html>"}, capsys)[0] == 2
 
 
-def test_peppol_untagged_pin_is_not_drift_when_newest_tag_is_older() -> None:
+def test_peppol_pin_is_not_drift_when_newest_tag_is_the_pin_or_older() -> None:
     peppol = load_manifest()["peppol-bis"]
     newer_tag = cu.Check("newer-tag", repo="OpenPEPPOL/peppol-bis-invoice-3")
     assert cu.findings(peppol, newer_tag, fake(CURRENT)) == []
     assert cu.findings(peppol, newer_tag, fake({PEPPOL_TAGS: [{"name": "v3.0.21"}]})) == []
 
 
-@pytest.mark.parametrize("tag", ["v3.0.22", "3.1", "v4.0.0"])
+@pytest.mark.parametrize("tag", ["3.1.1", "3.2", "v4.0.0"])
 def test_peppol_tag_above_pinned_version_is_drift(tag: str, capsys: pytest.CaptureFixture[str]) -> None:
-    code, out = run({**CURRENT, PEPPOL_TAGS: [{"name": "v3.0.20"}, {"name": tag}]}, capsys)
+    code, out = run({**CURRENT, PEPPOL_TAGS: [{"name": "3.1.0"}, {"name": tag}]}, capsys)
     assert code == 1
-    assert f"DRIFT      peppol-bis: pinned 3.0.21, upstream has tag {tag}" in out
+    assert f"DRIFT      peppol-bis: pinned 3.1.0, upstream has tag {tag}" in out
 
 
 @pytest.mark.parametrize("payload", [{"not": "a list"}, [{"name": 3}]])
@@ -225,7 +222,7 @@ def test_new_corpus_commit_is_drift(capsys: pytest.CaptureFixture[str]) -> None:
     responses = {**CURRENT, f"{GH}/ZUGFeRD/corpus/commits/master": {"sha": "0123456789abcdef" * 2}}
     code, out = run(responses, capsys)
     assert code == 1
-    assert "DRIFT      zugferd-corpus: pinned 82e886fb2136, upstream has master@0123456789ab" in out
+    assert "DRIFT      zugferd-corpus: pinned 02d4b5684738, upstream has master@0123456789ab" in out
 
 
 def test_api_error_exits_2_with_distinct_message(capsys: pytest.CaptureFixture[str]) -> None:
@@ -297,7 +294,7 @@ def test_get_sends_token_to_github_only(monkeypatch: pytest.MonkeyPatch) -> None
     seen = _capture(monkeypatch, b'{"tag_name": "v1"}')
     assert cu.get(f"{GH}/a/b/releases") == b'{"tag_name": "v1"}'
     cu.get(f"{CB}/a/b/releases")
-    cu.get(PEPPOL_SCH)
+    cu.get(PEPPOL_NOTES)
     assert seen[0].get_header("Authorization") == "Bearer secret"
     assert seen[1].get_header("Authorization") is None
     assert seen[2].get_header("Authorization") is None
@@ -332,7 +329,7 @@ def test_get_wraps_network_errors(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(cu._OPENER, "open", open_)
     with pytest.raises(cu.UpstreamError, match="Name or service not known"):
-        cu.get(PEPPOL_SCH)
+        cu.get(PEPPOL_NOTES)
 
 
 def test_ignored_tag_is_not_reported() -> None:
