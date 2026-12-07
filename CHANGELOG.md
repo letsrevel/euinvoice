@@ -25,6 +25,10 @@ All notable changes to this project are documented here. The format follows
 
 - A download that ends before the declared `Content-Length` now raises `ArtifactsNotAvailableError` (CLI exit 2, retryable) instead of an integrity error ([#193](https://github.com/letsrevel/euinvoice/issues/193)).
 
+### Security
+
+- The locked dev-tooling dependency `filelock` moves from 4.2.4 to 4.3.3, which fixes the CVEs that failed the nightly `pip-audit` ([#197](https://github.com/letsrevel/euinvoice/issues/197)). Lock-only; nothing changes for library users.
+
 ## [0.2.2] - 2026-10-31
 
 ### Added
