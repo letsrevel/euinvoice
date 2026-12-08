@@ -7,7 +7,7 @@ EN 16931 European e-invoicing (UBL / CII / Factur-X; Peppol BIS, XRechnung, ZUGF
 > decisions (§2, cited below as D1…D13), the normative sources (§3), the architecture (§4), the work
 > breakdown (§8) and the autonomous execution protocol (§9).
 
-> **This file overrides `../CLAUDE.md` (the letsrevel monorepo file) for this repository** wherever they
+> **This file overrides `../CLAUDE.md` (the letsrevel hq folder file) for this repository** wherever they
 > conflict, in particular on merging (see [Git workflow](#git-workflow)). That file describes Django and
 > Svelte conventions that do not apply here, except `uv` and `import typing as t`.
 
@@ -62,7 +62,7 @@ src/euinvoice/
   calc/       totals + VAT breakdown per EN 16931 rounding rules; check() → findings
   report.py   Finding, Severity, ValidationReport (pure data, shared by calc and validate)
   _syntax.py  the Syntax enum (leaf; calc uses it, euinvoice.syntax re-exports it)
-  syntax/     ubl.py, cii.py: bidirectional mappers (write: Invoice → bytes, read: root → Invoice)
+  syntax/     ubl/, cii/: bidirectional mappers (write: Invoice → bytes, read: root → Invoice)
   syntax/fatturapa/  FatturaPA FPR12 write/read (M11); no signing, no transmission
   profiles/   en16931, peppol, xrechnung, facturx: BT-24 ids, defaults, pre-flight checks, rule sets
   validation/ manifest.toml (pinned artifacts), artifacts.py (fetch), xsd.py, schematron.py
@@ -103,7 +103,7 @@ Dependency direction: `model` ← `calc` ← `syntax` ← `profiles` ← `valida
 ### Validation (D8, D9)
 - `validate()` returns a `ValidationReport` and never raises on rule failures. It raises only for misuse,
   malformed XML or missing artifacts (`ArtifactsNotAvailableError` with the fix command).
-- `validate()` never downloads anything. Only `euinvoice artifacts fetch` touches the network.
+- `validate()` never downloads anything. Only `python -m euinvoice artifacts fetch` touches the network.
 - FatturaPA exception (D8, `docs/adr/0001-fatturapa-d3-d8.md`): no Schematron exists, so the oracle is
   the pinned XSD 1.2.3 plus the offline SdI checks of Allegato A 1.9.1 App. 1, each a `Finding` whose
   `rule_id` is the SdI error code. Out-of-scope codes are listed with reasons in the plan's D8.
