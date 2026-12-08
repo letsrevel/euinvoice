@@ -14,7 +14,8 @@ uv add 'euinvoice[pdf]'   # pypdf
 |---|---|---|---|---|
 | `profiles.FACTURX_EN16931` | `factur-x.xml` | `EN 16931` | yes | yes |
 | `profiles.FACTURX_XRECHNUNG` | `xrechnung.xml` | `XRECHNUNG` | yes | yes |
-| `profiles.FACTURX_MINIMUM`, `FACTURX_BASIC_WL`, `FACTURX_BASIC`, `FACTURX_EXTENDED` | `factur-x.xml` | `MINIMUM`, `BASIC WL`, `BASIC`, `EXTENDED` | no | yes (the EN 16931 subset) |
+| `profiles.FACTURX_BASIC`, `FACTURX_EXTENDED` | `factur-x.xml` | `BASIC`, `EXTENDED` | no | yes (the EN 16931 subset) |
+| `profiles.FACTURX_MINIMUM`, `FACTURX_BASIC_WL` | `factur-x.xml` | `MINIMUM`, `BASIC WL` | no | no (extract only; `parse()` raises `ParseError`) |
 
 ## 1. Render a PDF/A-3
 

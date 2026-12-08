@@ -89,7 +89,7 @@ and a new CIUS is a new profile. Neither may require model rewrites.
 - **D7 · Official artifacts are fetched, never vendored.** CEN artifacts are EUPL-1.2, the Peppol rules
   repo carries no licence file, and others vary. So the library ships a **manifest**
   (`src/euinvoice/validation/manifest.toml`) of pinned sources (URL, version, sha256, member paths, licence).
-  `euinvoice artifacts fetch` downloads them into `$EUINVOICE_ARTIFACTS_DIR` (default
+  `python -m euinvoice artifacts fetch` downloads them into `$EUINVOICE_ARTIFACTS_DIR` (default
   `~/.cache/euinvoice`), verifies them and precompiles Schematron → XSLT where needed. `validate()` never
   downloads implicitly. It raises `ArtifactsNotAvailableError` with the exact command to run. Test
   corpora follow the same rule: upstream examples are fetched, and only small **synthetic** fixtures are
