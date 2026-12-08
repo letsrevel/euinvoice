@@ -6,10 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- Documentation: the Factur-X levels table says MINIMUM and BASIC WL are extract-only (`parse()` raises `ParseError`).
-
 ### Changed
 
 - The `peppol-bis` pin moves from the untagged commit `806866bd` (3.0.21) to the OpenPeppol tag `3.1.0` (commit
@@ -28,6 +24,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - A download that ends before the declared `Content-Length` now raises `ArtifactsNotAvailableError` (CLI exit 2, retryable) instead of an integrity error ([#193](https://github.com/letsrevel/euinvoice/issues/193)).
+- Documentation: the Factur-X levels table says MINIMUM and BASIC WL are extract-only (`parse()` raises `ParseError`).
 
 ### Security
 
