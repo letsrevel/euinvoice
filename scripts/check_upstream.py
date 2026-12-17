@@ -7,15 +7,18 @@ this exits non-zero. Usage::
 
 Output: one line per finding. ``DRIFT`` names a newer upstream release, tag, commit or published file;
 ``PRERELEASE`` a release marked prerelease that was published after the pinned one; ``WARN`` a file that
-an upstream host refused to serve us (HTTP 403, which government sites send to GitHub runner IPs); ``ERROR``
+a government host refused to serve us (HTTP 403, sent to GitHub runner IPs); ``ERROR``
 a source that could not be checked.
 
-Exit codes: 0 every pin is current, 1 at least one ``DRIFT`` / ``PRERELEASE``, 2 at least one ``ERROR``
+Exit codes: 0 every pin is current (a partial ``WARN`` allowed), 1 at least one ``DRIFT`` / ``PRERELEASE``,
+2 at least one ``ERROR``
 (an upstream could not be queried, the pinned release is missing upstream, a manifest source has no
 check, or the script itself crashed). Errors take precedence, and nothing ever passes silently. A ``WARN``
-alone exits 0 (a blocked host says nothing about the pin), but it is always printed. Only a 403 from a host
-other than api.github.com is a ``WARN``: a GitHub API 403 is a rate limit or a bad token and stays an
-``ERROR``, as does a sha256 mismatch (``DRIFT``) or any other HTTP error.
+alone exits 0 (a blocked host says nothing about the pin), but it is always printed (and annotated on the
+GitHub run page). Only a 403 from the FatturaPA XSD hosts is a ``WARN``, and only while at least one other check
+of that source still ran: if every check of a source is blocked the pin is unverified, which is an ``ERROR``.
+A GitHub API, Codeberg or docs.peppol.eu 403 stays an ``ERROR``, as does a sha256 mismatch (``DRIFT``) or any
+other HTTP error.
 
 Only stdlib ``urllib`` + ``json``. ``GH_TOKEN`` (if set) is sent as a bearer token to api.github.com
 only; redirects are not followed, so it can never leave that host.
@@ -40,6 +43,9 @@ GITHUB_API = "https://api.github.com"
 CODEBERG_API = "https://codeberg.org/api/v1"
 PEPPOL_DOCS = "https://docs.peppol.eu/poacc/billing/3.0"
 _TIMEOUT_S = 30
+# Hosts known to 403 GitHub runner IPs (since 2026-12-17). Anything else answering 403 (Codeberg, docs.peppol.eu,
+# api.github.com) is a real ERROR: an allow-list, so a new blocker never silently downgrades another check.
+_BLOCKABLE_HOSTS = ("https://www.agenziaentrate.gov.it/", "https://www.fatturapa.gov.it/")
 _USER_AGENT = "euinvoice-check-upstream (+https://github.com/letsrevel/euinvoice)"
 # ponytail: first page of releases / tags only (newest first; GitHub max 100, Gitea default max 50).
 # A pinned release that falls off it is reported as ERROR ("not found"); paginate via Link if that happens.
@@ -148,7 +154,7 @@ class UpstreamError(Exception):
 
 
 class UpstreamBlockedError(UpstreamError):
-    """A non-API host answered HTTP 403: it refuses our (runner) IP, which says nothing about the pin."""
+    """A government XSD host answered HTTP 403: it refuses our (runner) IP, which says nothing about the pin."""
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -179,7 +185,7 @@ def get(url: str) -> bytes:
         The response body.
 
     Raises:
-        UpstreamBlockedError: HTTP 403 from a host other than api.github.com.
+        UpstreamBlockedError: HTTP 403 from one of ``_BLOCKABLE_HOSTS``.
         UpstreamError: Non-https URL, network or HTTP error (including any redirect).
     """
     if not url.startswith("https://"):
@@ -194,7 +200,7 @@ def get(url: str) -> bytes:
             return t.cast(bytes, response.read())
     except urllib.error.HTTPError as exc:
         exc.close()  # an HTTPError holds the response body; release it (ResourceWarning otherwise)
-        if exc.code == 403 and not url.startswith(GITHUB_API + "/"):
+        if exc.code == 403 and url.startswith(_BLOCKABLE_HOSTS):
             raise UpstreamBlockedError(f"GET {url} failed: {exc}") from exc
         raise UpstreamError(f"GET {url} failed: {exc}") from exc
     except (urllib.error.URLError, OSError) as exc:
@@ -324,6 +330,31 @@ def findings(source: Source, check: Check, fetch: Get = get) -> list[tuple[Kind,
     return _STRATEGIES[check.strategy](source, check, fetch)
 
 
+def _check_source(
+    name: str, source: Source, checks: tuple[Check, ...], fetch: Get
+) -> tuple[list[tuple[Kind, str]], bool, int]:
+    """Run every check of one source; print WARN / ERROR lines; return (findings, failed, blocked checks)."""
+    found: list[tuple[Kind, str]] = []
+    failed = False
+    warned = 0
+    for check in checks:
+        try:
+            found += findings(source, check, fetch)
+        except UpstreamBlockedError as exc:
+            message = f"{name}: upstream blocked us (HTTP 403), not checked ({check.strategy}): {exc}"
+            print(f"WARN       {message}")
+            if os.environ.get("GITHUB_ACTIONS"):
+                print(f"::warning title=upstream check blocked::{message}")
+            warned += 1
+        except UpstreamError as exc:
+            print(f"ERROR      {name}: could not check upstream ({check.strategy}): {exc}")
+            failed = True
+    if warned == len(checks):
+        print(f"ERROR      {name}: every upstream check was blocked, the pin is unverified")
+        failed = True
+    return found, failed, warned
+
+
 def run(fetch: Get = get, sources: t.Mapping[str, Source] | None = None) -> int:
     """Check every manifest source, print one line per finding, and return the exit code.
 
@@ -346,17 +377,7 @@ def run(fetch: Get = get, sources: t.Mapping[str, Source] | None = None) -> int:
         if all(check.strategy == "static" for check in checks):
             print(f"static     {name} {source.version}: frozen upstream, not checked")
             continue
-        found: list[tuple[Kind, str]] = []
-        failed = warned = False
-        for check in checks:
-            try:
-                found += findings(source, check, fetch)
-            except UpstreamBlockedError as exc:
-                print(f"WARN       {name}: upstream blocked us (HTTP 403), not checked ({check.strategy}): {exc}")
-                warned = True
-            except UpstreamError as exc:
-                print(f"ERROR      {name}: could not check upstream ({check.strategy}): {exc}")
-                failed = True
+        found, failed, warned = _check_source(name, source, checks, fetch)
         for kind, what in found:
             print(f"{kind:<10} {name}: pinned {source.version}, upstream has {what}")
         if not found and not failed and not warned:
@@ -364,9 +385,7 @@ def run(fetch: Get = get, sources: t.Mapping[str, Source] | None = None) -> int:
         behind += bool(found)
         errors += failed
         blocked += warned
-    print(
-        f"\n{behind} source(s) behind upstream, {errors} source(s) could not be checked, {blocked} source(s) blocked."
-    )
+    print(f"\n{behind} source(s) behind upstream, {errors} source(s) could not be checked, {blocked} check(s) blocked.")
     return 2 if errors else (1 if behind else 0)
 
 
