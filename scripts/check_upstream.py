@@ -6,12 +6,16 @@ this exits non-zero. Usage::
     GH_TOKEN=$(gh auth token) uv run python scripts/check_upstream.py
 
 Output: one line per finding. ``DRIFT`` names a newer upstream release, tag, commit or published file;
-``PRERELEASE`` a release marked prerelease that was published after the pinned one; ``ERROR`` a source
-that could not be checked.
+``PRERELEASE`` a release marked prerelease that was published after the pinned one; ``WARN`` a file that
+an upstream host refused to serve us (HTTP 403, which government sites send to GitHub runner IPs); ``ERROR``
+a source that could not be checked.
 
 Exit codes: 0 every pin is current, 1 at least one ``DRIFT`` / ``PRERELEASE``, 2 at least one ``ERROR``
 (an upstream could not be queried, the pinned release is missing upstream, a manifest source has no
-check, or the script itself crashed). Errors take precedence, and nothing ever passes silently.
+check, or the script itself crashed). Errors take precedence, and nothing ever passes silently. A ``WARN``
+alone exits 0 (a blocked host says nothing about the pin), but it is always printed. Only a 403 from a host
+other than api.github.com is a ``WARN``: a GitHub API 403 is a rate limit or a bad token and stays an
+``ERROR``, as does a sha256 mismatch (``DRIFT``) or any other HTTP error.
 
 Only stdlib ``urllib`` + ``json``. ``GH_TOKEN`` (if set) is sent as a bearer token to api.github.com
 only; redirects are not followed, so it can never leave that host.
@@ -36,6 +40,7 @@ GITHUB_API = "https://api.github.com"
 CODEBERG_API = "https://codeberg.org/api/v1"
 PEPPOL_DOCS = "https://docs.peppol.eu/poacc/billing/3.0"
 _TIMEOUT_S = 30
+_USER_AGENT = "euinvoice-check-upstream (+https://github.com/letsrevel/euinvoice)"
 # ponytail: first page of releases / tags only (newest first; GitHub max 100, Gitea default max 50).
 # A pinned release that falls off it is reported as ERROR ("not found"); paginate via Link if that happens.
 _FIRST_PAGE = {GITHUB_API: "per_page=100", CODEBERG_API: "limit=50"}
@@ -142,6 +147,10 @@ class UpstreamError(Exception):
     """An upstream could not be queried or answered unexpectedly."""
 
 
+class UpstreamBlockedError(UpstreamError):
+    """A non-API host answered HTTP 403: it refuses our (runner) IP, which says nothing about the pin."""
+
+
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
     """Refuse every redirect (urllib then raises HTTPError), so the token stays on the API host."""
 
@@ -170,11 +179,12 @@ def get(url: str) -> bytes:
         The response body.
 
     Raises:
+        UpstreamBlockedError: HTTP 403 from a host other than api.github.com.
         UpstreamError: Non-https URL, network or HTTP error (including any redirect).
     """
     if not url.startswith("https://"):
         raise UpstreamError(f"refusing non-https URL {url}")
-    headers = {"User-Agent": "euinvoice-check-upstream"}
+    headers = {"User-Agent": _USER_AGENT}
     token = os.environ.get("GH_TOKEN")
     if token and url.startswith(GITHUB_API + "/"):
         headers["Authorization"] = f"Bearer {token}"
@@ -184,6 +194,8 @@ def get(url: str) -> bytes:
             return t.cast(bytes, response.read())
     except urllib.error.HTTPError as exc:
         exc.close()  # an HTTPError holds the response body; release it (ResourceWarning otherwise)
+        if exc.code == 403 and not url.startswith(GITHUB_API + "/"):
+            raise UpstreamBlockedError(f"GET {url} failed: {exc}") from exc
         raise UpstreamError(f"GET {url} failed: {exc}") from exc
     except (urllib.error.URLError, OSError) as exc:
         raise UpstreamError(f"GET {url} failed: {exc}") from exc
@@ -320,10 +332,11 @@ def run(fetch: Get = get, sources: t.Mapping[str, Source] | None = None) -> int:
         sources: Manifest to check; defaults to the packaged ``manifest.toml``.
 
     Returns:
-        0 when every pin is current, 1 on DRIFT / PRERELEASE, 2 when any source could not be checked.
+        0 when every pin is current (WARN alone included), 1 on DRIFT / PRERELEASE, 2 when any source could
+        not be checked.
     """
     sources = load_manifest() if sources is None else sources
-    behind = errors = 0
+    behind = errors = blocked = 0
     for name, source in sources.items():
         checks = CHECKS.get(name)
         if checks is None:
@@ -334,20 +347,26 @@ def run(fetch: Get = get, sources: t.Mapping[str, Source] | None = None) -> int:
             print(f"static     {name} {source.version}: frozen upstream, not checked")
             continue
         found: list[tuple[Kind, str]] = []
-        failed = False
+        failed = warned = False
         for check in checks:
             try:
                 found += findings(source, check, fetch)
+            except UpstreamBlockedError as exc:
+                print(f"WARN       {name}: upstream blocked us (HTTP 403), not checked ({check.strategy}): {exc}")
+                warned = True
             except UpstreamError as exc:
                 print(f"ERROR      {name}: could not check upstream ({check.strategy}): {exc}")
                 failed = True
         for kind, what in found:
             print(f"{kind:<10} {name}: pinned {source.version}, upstream has {what}")
-        if not found and not failed:
+        if not found and not failed and not warned:
             print(f"ok         {name} {source.version}")
         behind += bool(found)
         errors += failed
-    print(f"\n{behind} source(s) behind upstream, {errors} source(s) could not be checked.")
+        blocked += warned
+    print(
+        f"\n{behind} source(s) behind upstream, {errors} source(s) could not be checked, {blocked} source(s) blocked."
+    )
     return 2 if errors else (1 if behind else 0)
 
 

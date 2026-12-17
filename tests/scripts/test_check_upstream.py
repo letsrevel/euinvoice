@@ -67,6 +67,8 @@ def fake(responses: dict[str, t.Any]) -> cu.Get:
         if url not in responses:
             raise cu.UpstreamError(f"GET {url} failed: HTTP Error 404: Not Found")
         body = responses[url]
+        if isinstance(body, Exception):
+            raise body
         return body if isinstance(body, bytes) else json.dumps(body).encode()
 
     return get
@@ -108,7 +110,7 @@ def test_up_to_date_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
     assert "ERROR" not in out
     assert "static     ubl-2_1 2.1" in out
     assert "ok         peppol-bis 3.1.0" in out
-    assert "0 source(s) behind upstream, 0 source(s) could not be checked." in out
+    assert "0 source(s) behind upstream, 0 source(s) could not be checked, 0 source(s) blocked." in out
 
 
 def test_newer_release_exits_1_and_names_the_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -272,7 +274,9 @@ def test_crash_exits_2_not_drift(capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_main_passes_through_the_run_exit_code(capsys: pytest.CaptureFixture[str]) -> None:
     assert cu.main(fake(CURRENT)) == 0
-    assert "0 source(s) behind upstream, 0 source(s) could not be checked." in capsys.readouterr().out
+    assert (
+        "0 source(s) behind upstream, 0 source(s) could not be checked, 0 source(s) blocked." in capsys.readouterr().out
+    )
 
 
 def test_findings_for_static_is_empty() -> None:
@@ -400,3 +404,66 @@ def test_opener_refuses_redirects() -> None:
         cu._OPENER.error("https", request, io.BytesIO(), 301, "Moved", headers)
     excinfo.value.close()
     assert excinfo.value.code == 301
+
+
+def _blocked(url: str) -> cu.UpstreamBlockedError:
+    return cu.UpstreamBlockedError(f"GET {url} failed: HTTP Error 403: Forbidden")
+
+
+def test_blocked_fatturapa_host_is_a_visible_warning_not_a_failure(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out = run({**CURRENT, FATTURAPA_AE: _blocked(FATTURAPA_AE)}, capsys)
+    assert code == 0, out
+    assert "WARN       fatturapa-xsd: upstream blocked us (HTTP 403)" in out
+    assert FATTURAPA_AE in out
+    assert "ok         fatturapa-xsd" not in out
+    assert "ERROR" not in out
+    assert "1 source(s) blocked" in out
+
+
+def test_blocked_host_does_not_hide_a_changed_mirror(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out = run({**CURRENT, FATTURAPA_AE: _blocked(FATTURAPA_AE), FATTURAPA_SDI: XSD_BYTES + b" "}, capsys)
+    assert code == 1
+    assert "WARN       fatturapa-xsd" in out
+    assert f"{FATTURAPA_SDI} changed" in out
+
+
+def test_other_error_still_wins_over_a_warning(capsys: pytest.CaptureFixture[str]) -> None:
+    responses = {**CURRENT, FATTURAPA_AE: _blocked(FATTURAPA_AE)}
+    del responses[SCHXSLT]
+    code, out = run(responses, capsys)
+    assert code == 2
+    assert "WARN       fatturapa-xsd" in out
+    assert "ERROR      schxslt" in out
+
+
+def test_non_403_http_error_on_fatturapa_host_is_still_an_error(capsys: pytest.CaptureFixture[str]) -> None:
+    responses = dict(CURRENT)
+    del responses[FATTURAPA_AE]  # the fake answers 404
+    code, out = run(responses, capsys)
+    assert code == 2
+    assert "ERROR      fatturapa-xsd" in out
+
+
+def test_get_maps_403_from_a_non_api_host_to_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    def open_(request: urllib.request.Request, timeout: float) -> _Response:
+        raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", email.message.Message(), None)
+
+    monkeypatch.setattr(cu._OPENER, "open", open_)
+    with pytest.raises(cu.UpstreamBlockedError, match="403"):
+        cu.get(FATTURAPA_SDI)
+
+
+def test_get_keeps_api_github_403_a_plain_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def open_(request: urllib.request.Request, timeout: float) -> _Response:
+        raise urllib.error.HTTPError(request.full_url, 403, "rate limit exceeded", email.message.Message(), None)
+
+    monkeypatch.setattr(cu._OPENER, "open", open_)
+    with pytest.raises(cu.UpstreamError) as info:
+        cu.get(f"{GH}/a/b")
+    assert not isinstance(info.value, cu.UpstreamBlockedError)
+
+
+def test_get_sends_an_honest_user_agent(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = _capture(monkeypatch)
+    cu.get(FATTURAPA_SDI)
+    assert seen[0].get_header("User-agent") == "euinvoice-check-upstream (+https://github.com/letsrevel/euinvoice)"
