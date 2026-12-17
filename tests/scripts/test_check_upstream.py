@@ -417,6 +417,7 @@ def test_blocked_fatturapa_host_is_a_visible_warning_not_a_failure(
     code, out = run({**CURRENT, FATTURAPA_AE: _blocked(FATTURAPA_AE)}, capsys)
     assert code == 0, out
     assert "::warning" not in out
+    assert "the pin is unverified" not in out  # the other mirror still verified the pin
     assert "WARN       fatturapa-xsd: upstream blocked us (HTTP 403)" in out
     assert FATTURAPA_AE in out
     assert "ok         fatturapa-xsd" not in out
