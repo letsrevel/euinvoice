@@ -410,9 +410,13 @@ def _blocked(url: str) -> cu.UpstreamBlockedError:
     return cu.UpstreamBlockedError(f"GET {url} failed: HTTP Error 403: Forbidden")
 
 
-def test_blocked_fatturapa_host_is_a_visible_warning_not_a_failure(capsys: pytest.CaptureFixture[str]) -> None:
+def test_blocked_fatturapa_host_is_a_visible_warning_not_a_failure(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     code, out = run({**CURRENT, FATTURAPA_AE: _blocked(FATTURAPA_AE)}, capsys)
     assert code == 0, out
+    assert "::warning" not in out
     assert "WARN       fatturapa-xsd: upstream blocked us (HTTP 403)" in out
     assert FATTURAPA_AE in out
     assert "ok         fatturapa-xsd" not in out
@@ -469,12 +473,28 @@ def test_get_sends_an_honest_user_agent(monkeypatch: pytest.MonkeyPatch) -> None
     assert seen[0].get_header("User-agent") == "euinvoice-check-upstream (+https://github.com/letsrevel/euinvoice)"
 
 
-def test_every_check_of_a_source_blocked_is_an_error(capsys: pytest.CaptureFixture[str]) -> None:
+def test_every_check_of_a_source_blocked_is_a_warning_that_says_the_pin_is_unverified(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Run 50025591629: both FatturaPA hosts 403 the runners; the nightly must still exit 0 (#201).
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     responses = {**CURRENT, FATTURAPA_AE: _blocked(FATTURAPA_AE), FATTURAPA_SDI: _blocked(FATTURAPA_SDI)}
     code, out = run(responses, capsys)
-    assert code == 2
-    assert "ERROR      fatturapa-xsd: every upstream check was blocked" in out
+    assert code == 0, out
+    assert "WARN       fatturapa-xsd: every upstream check was blocked, the pin is unverified this run" in out
+    assert "ERROR" not in out
     assert "2 check(s) blocked" in out
+    assert "::warning" not in out  # annotation only on GitHub Actions
+
+
+def test_all_blocked_warning_is_annotated_on_github_actions(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    responses = {**CURRENT, FATTURAPA_AE: _blocked(FATTURAPA_AE), FATTURAPA_SDI: _blocked(FATTURAPA_SDI)}
+    code, out = run(responses, capsys)
+    assert code == 0
+    assert "::warning title=upstream pin unverified::fatturapa-xsd" in out
 
 
 def test_warning_is_annotated_on_github_actions(

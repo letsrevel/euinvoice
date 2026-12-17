@@ -10,13 +10,12 @@ Output: one line per finding. ``DRIFT`` names a newer upstream release, tag, com
 a government host refused to serve us (HTTP 403, sent to GitHub runner IPs); ``ERROR``
 a source that could not be checked.
 
-Exit codes: 0 every pin is current (a partial ``WARN`` allowed), 1 at least one ``DRIFT`` / ``PRERELEASE``,
-2 at least one ``ERROR``
-(an upstream could not be queried, the pinned release is missing upstream, a manifest source has no
+Exit codes: 0 every pin is current (``WARN`` allowed), 1 at least one ``DRIFT`` / ``PRERELEASE``, 2 at least
+one ``ERROR`` (an upstream could not be queried, the pinned release is missing upstream, a manifest source has no
 check, or the script itself crashed). Errors take precedence, and nothing ever passes silently. A ``WARN``
 alone exits 0 (a blocked host says nothing about the pin), but it is always printed (and annotated on the
-GitHub run page). Only a 403 from the FatturaPA XSD hosts is a ``WARN``, and only while at least one other check
-of that source still ran: if every check of a source is blocked the pin is unverified, which is an ``ERROR``.
+GitHub run page). Only a 403 from the FatturaPA XSD hosts is a ``WARN``. That includes a source whose checks
+are all blocked (the pin is unverified that run), because both FatturaPA hosts block the runners.
 A GitHub API, Codeberg or docs.peppol.eu 403 stays an ``ERROR``, as does a sha256 mismatch (``DRIFT``) or any
 other HTTP error.
 
@@ -131,6 +130,9 @@ CHECKS: dict[str, tuple[Check, ...]] = {
     # must keep serving the pinned bytes (fatturapa.gov.it answers 200 without a redirect, verified 2026-10-07).
     # ponytail: a new FatturaPA version gets a new file name, which neither check sees; the AE "Specifiche
     # tecniche" page would have to be scraped for that. Bump together with manifest.toml.
+    # ponytail: both hosts 403 GitHub runner IPs (run 50025591629), so on the nightly this source is a WARN
+    # (pin unverified that night), not an ERROR: accepted blind spot, the XSD changes rarely. Ceiling: a changed
+    # file goes unseen while both hosts block us; upgrade path is a mirror the runners can reach.
     "fatturapa-xsd": (
         Check(
             "published-sha256",
@@ -350,8 +352,10 @@ def _check_source(
             print(f"ERROR      {name}: could not check upstream ({check.strategy}): {exc}")
             failed = True
     if warned == len(checks):
-        print(f"ERROR      {name}: every upstream check was blocked, the pin is unverified")
-        failed = True
+        message = f"{name}: every upstream check was blocked, the pin is unverified this run"
+        print(f"WARN       {message}")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::warning title=upstream pin unverified::{message}")
     return found, failed, warned
 
 
