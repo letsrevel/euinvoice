@@ -21,7 +21,7 @@ manifest for the upstream repository.
 | `xrechnung-testsuite` | 2026-08-31 | Apache-2.0 | <https://github.com/itplr-kosit/xrechnung-testsuite/releases/download/v2026-08-31/xrechnung-3.0.2-testsuite-2026-08-31.zip> |
 | `xrechnung-validator-configuration` | 2026-08-31 | Apache-2.0 | <https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip> |
 | `ubl-2_1` | 2.1 | OASIS IPR Policy (Copyright (c) OASIS Open 2013) | <https://docs.oasis-open.org/ubl/os-UBL-2.1/UBL-2.1.zip> |
-| `zugferd-corpus` | 02d4b5684738 | Apache-2.0 | <https://github.com/ZUGFeRD/corpus/archive/02d4b5684738cb2d9faac2cec6599dc0e86c16d5.zip> |
+| `zugferd-corpus` | 031269e9c4f1 | Apache-2.0 | <https://github.com/ZUGFeRD/corpus/archive/031269e9c4f15dc1ce79da7e4b3f7dd5d294f059.zip> |
 | `schxslt` | 1.10.1 | MIT | <https://codeberg.org/SchXslt/schxslt/releases/download/v1.10.1/schxslt-1.10.1-xslt-only.zip> |
 | `fatturapa-xsd` | 1.2.3 | none stated in the file; fatturapa.gov.it reserves all rights (fetch only, never redistribute; maintainer decision on #115) | <https://www.agenziaentrate.gov.it/portale/documents/d/guest/schema_vfpr12_v1-2-3> |
 

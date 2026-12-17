@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   `EXTENDED_comprehensive.xml`. The bundled CEN 1.3.17 Schematron in Peppol 3.1.0 is not used: `cen-ubl` and `cen-cii`
   stay at 1.3.16 ([#147](https://github.com/letsrevel/euinvoice/issues/147)).
   ([#176](https://github.com/letsrevel/euinvoice/issues/176), [#192](https://github.com/letsrevel/euinvoice/issues/192))
+- The `zugferd-corpus` pin moves from `02d4b5684738` to `031269e9c4f1` (2026-12-16), clearing the nightly drift
+  report. The upstream commit edits only `README.md`; the samples are unchanged
+  ([#201](https://github.com/letsrevel/euinvoice/issues/201)).
 - The nightly upstream check for `peppol-bis` no longer compares the rule file on docs.peppol.eu to a hash: the docs
   site lags the tags, so the hash of a tagged pin never matches it. The tag is the authority, and a release-notes
   heading counts as drift only when it is ahead of the pin.

@@ -43,7 +43,7 @@ CURRENT: dict[str, t.Any] = {
     # The pin is the newest tag.
     PEPPOL_TAGS: [{"name": "3.1.0"}, {"name": "3.0.22"}, {"name": "v3.0.20"}, {"name": "not-a-version"}],
     f"{GH}/ZUGFeRD/corpus": {"default_branch": "master"},
-    f"{GH}/ZUGFeRD/corpus/commits/master": {"sha": "02d4b5684738cb2d9faac2cec6599dc0e86c16d5"},
+    f"{GH}/ZUGFeRD/corpus/commits/master": {"sha": "031269e9c4f15dc1ce79da7e4b3f7dd5d294f059"},
     SCHXSLT: [rel("v1.10.1", "2024-10-18T16:51:57+02:00"), rel("v1.10", "2024-07-24T20:01:57+02:00")],
     FATTURAPA_AE: XSD_BYTES,
     FATTURAPA_SDI: XSD_BYTES,
@@ -229,7 +229,7 @@ def test_new_corpus_commit_is_drift(capsys: pytest.CaptureFixture[str]) -> None:
     responses = {**CURRENT, f"{GH}/ZUGFeRD/corpus/commits/master": {"sha": "0123456789abcdef" * 2}}
     code, out = run(responses, capsys)
     assert code == 1
-    assert "DRIFT      zugferd-corpus: pinned 02d4b5684738, upstream has master@0123456789ab" in out
+    assert "DRIFT      zugferd-corpus: pinned 031269e9c4f1, upstream has master@0123456789ab" in out
 
 
 def test_api_error_exits_2_with_distinct_message(capsys: pytest.CaptureFixture[str]) -> None:
