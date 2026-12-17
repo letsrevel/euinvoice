@@ -109,15 +109,15 @@ note = """OASIS UBL 2.1 OS package (58 MB); only xsd/ (common + maindoc, incl. U
 UBL-CreditNote-2.1.xsd) is extracted."""
 
 [sources.zugferd-corpus]
-version = "02d4b5684738"
+version = "031269e9c4f1"
 # ponytail: GitHub-generated archive of a commit; checksum stability is not guaranteed by GitHub.
-url = "https://github.com/ZUGFeRD/corpus/archive/02d4b5684738cb2d9faac2cec6599dc0e86c16d5.zip"
-sha256 = "90d59b8f9ba98825616c9faf744609bb19c0ed9eff9d0d8aaf35c8c6d39c336e"
+url = "https://github.com/ZUGFeRD/corpus/archive/031269e9c4f15dc1ce79da7e4b3f7dd5d294f059.zip"
+sha256 = "f9e08861bb4a4ad03675633a1a99dae7645c27ecb879746ea7d148f23486e601"
 license = "Apache-2.0"
 members = ["*"]
 strip_components = 1
-note = """ZUGFeRD / Factur-X sample corpus at master commit 02d4b5684738cb2d9faac2cec6599dc0e86c16d5 \
-(2026-11-19): ZUGFeRDv1/, ZUGFeRDv2/, XML-Rechnung/, PEPPOL/, fatturaPA/, incoming/, other/, unstructured/. Contains no XSD or Schematron."""
+note = """ZUGFeRD / Factur-X sample corpus at master commit 031269e9c4f15dc1ce79da7e4b3f7dd5d294f059 \
+(2026-12-16): ZUGFeRDv1/, ZUGFeRDv2/, XML-Rechnung/, PEPPOL/, fatturaPA/, incoming/, other/, unstructured/. Contains no XSD or Schematron."""
 
 [sources.schxslt]
 version = "1.10.1"
