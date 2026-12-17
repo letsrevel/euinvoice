@@ -6,12 +6,18 @@ this exits non-zero. Usage::
     GH_TOKEN=$(gh auth token) uv run python scripts/check_upstream.py
 
 Output: one line per finding. ``DRIFT`` names a newer upstream release, tag, commit or published file;
-``PRERELEASE`` a release marked prerelease that was published after the pinned one; ``ERROR`` a source
-that could not be checked.
+``PRERELEASE`` a release marked prerelease that was published after the pinned one; ``WARN`` a file that
+a government host refused to serve us (HTTP 403, sent to GitHub runner IPs); ``ERROR``
+a source that could not be checked.
 
-Exit codes: 0 every pin is current, 1 at least one ``DRIFT`` / ``PRERELEASE``, 2 at least one ``ERROR``
-(an upstream could not be queried, the pinned release is missing upstream, a manifest source has no
-check, or the script itself crashed). Errors take precedence, and nothing ever passes silently.
+Exit codes: 0 every pin is current (``WARN`` allowed), 1 at least one ``DRIFT`` / ``PRERELEASE``, 2 at least
+one ``ERROR`` (an upstream could not be queried, the pinned release is missing upstream, a manifest source has no
+check, or the script itself crashed). Errors take precedence, and nothing ever passes silently. A ``WARN``
+alone exits 0 (a blocked host says nothing about the pin), but it is always printed (and annotated on the
+GitHub run page). Only a 403 from the FatturaPA XSD hosts is a ``WARN``. That includes a source whose checks
+are all blocked (the pin is unverified that run), because both FatturaPA hosts block the runners.
+A GitHub API, Codeberg or docs.peppol.eu 403 stays an ``ERROR``, as does a sha256 mismatch (``DRIFT``) or any
+other HTTP error.
 
 Only stdlib ``urllib`` + ``json``. ``GH_TOKEN`` (if set) is sent as a bearer token to api.github.com
 only; redirects are not followed, so it can never leave that host.
@@ -36,6 +42,10 @@ GITHUB_API = "https://api.github.com"
 CODEBERG_API = "https://codeberg.org/api/v1"
 PEPPOL_DOCS = "https://docs.peppol.eu/poacc/billing/3.0"
 _TIMEOUT_S = 30
+# Hosts known to 403 GitHub runner IPs (since 2026-12-17). Anything else answering 403 (Codeberg, docs.peppol.eu,
+# api.github.com) is a real ERROR: an allow-list, so a new blocker never silently downgrades another check.
+_BLOCKABLE_HOSTS = ("https://www.agenziaentrate.gov.it/", "https://www.fatturapa.gov.it/")
+_USER_AGENT = "euinvoice-check-upstream (+https://github.com/letsrevel/euinvoice)"
 # ponytail: first page of releases / tags only (newest first; GitHub max 100, Gitea default max 50).
 # A pinned release that falls off it is reported as ERROR ("not found"); paginate via Link if that happens.
 _FIRST_PAGE = {GITHUB_API: "per_page=100", CODEBERG_API: "limit=50"}
@@ -120,6 +130,9 @@ CHECKS: dict[str, tuple[Check, ...]] = {
     # must keep serving the pinned bytes (fatturapa.gov.it answers 200 without a redirect, verified 2026-10-07).
     # ponytail: a new FatturaPA version gets a new file name, which neither check sees; the AE "Specifiche
     # tecniche" page would have to be scraped for that. Bump together with manifest.toml.
+    # ponytail: both hosts 403 GitHub runner IPs (run 50025591629), so on the nightly this source is a WARN
+    # (pin unverified that night), not an ERROR: accepted blind spot, the XSD changes rarely. Ceiling: a changed
+    # file goes unseen while both hosts block us; upgrade path is a mirror the runners can reach.
     "fatturapa-xsd": (
         Check(
             "published-sha256",
@@ -140,6 +153,10 @@ _RELEASE_NOTES_H2 = re.compile(r'<h2 id="(_version_(\d+(?:_\d+)*)[^"]*)"')
 
 class UpstreamError(Exception):
     """An upstream could not be queried or answered unexpectedly."""
+
+
+class UpstreamBlockedError(UpstreamError):
+    """A government XSD host answered HTTP 403: it refuses our (runner) IP, which says nothing about the pin."""
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -170,11 +187,12 @@ def get(url: str) -> bytes:
         The response body.
 
     Raises:
+        UpstreamBlockedError: HTTP 403 from one of ``_BLOCKABLE_HOSTS``.
         UpstreamError: Non-https URL, network or HTTP error (including any redirect).
     """
     if not url.startswith("https://"):
         raise UpstreamError(f"refusing non-https URL {url}")
-    headers = {"User-Agent": "euinvoice-check-upstream"}
+    headers = {"User-Agent": _USER_AGENT}
     token = os.environ.get("GH_TOKEN")
     if token and url.startswith(GITHUB_API + "/"):
         headers["Authorization"] = f"Bearer {token}"
@@ -184,6 +202,8 @@ def get(url: str) -> bytes:
             return t.cast(bytes, response.read())
     except urllib.error.HTTPError as exc:
         exc.close()  # an HTTPError holds the response body; release it (ResourceWarning otherwise)
+        if exc.code == 403 and url.startswith(_BLOCKABLE_HOSTS):
+            raise UpstreamBlockedError(f"GET {url} failed: {exc}") from exc
         raise UpstreamError(f"GET {url} failed: {exc}") from exc
     except (urllib.error.URLError, OSError) as exc:
         raise UpstreamError(f"GET {url} failed: {exc}") from exc
@@ -312,6 +332,33 @@ def findings(source: Source, check: Check, fetch: Get = get) -> list[tuple[Kind,
     return _STRATEGIES[check.strategy](source, check, fetch)
 
 
+def _check_source(
+    name: str, source: Source, checks: tuple[Check, ...], fetch: Get
+) -> tuple[list[tuple[Kind, str]], bool, int]:
+    """Run every check of one source; print WARN / ERROR lines; return (findings, failed, blocked checks)."""
+    found: list[tuple[Kind, str]] = []
+    failed = False
+    warned = 0
+    for check in checks:
+        try:
+            found += findings(source, check, fetch)
+        except UpstreamBlockedError as exc:
+            message = f"{name}: upstream blocked us (HTTP 403), not checked ({check.strategy}): {exc}"
+            print(f"WARN       {message}")
+            if os.environ.get("GITHUB_ACTIONS"):
+                print(f"::warning title=upstream check blocked::{message}")
+            warned += 1
+        except UpstreamError as exc:
+            print(f"ERROR      {name}: could not check upstream ({check.strategy}): {exc}")
+            failed = True
+    if warned == len(checks):
+        message = f"{name}: every upstream check was blocked, the pin is unverified this run"
+        print(f"WARN       {message}")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::warning title=upstream pin unverified::{message}")
+    return found, failed, warned
+
+
 def run(fetch: Get = get, sources: t.Mapping[str, Source] | None = None) -> int:
     """Check every manifest source, print one line per finding, and return the exit code.
 
@@ -320,10 +367,11 @@ def run(fetch: Get = get, sources: t.Mapping[str, Source] | None = None) -> int:
         sources: Manifest to check; defaults to the packaged ``manifest.toml``.
 
     Returns:
-        0 when every pin is current, 1 on DRIFT / PRERELEASE, 2 when any source could not be checked.
+        0 when every pin is current (WARN alone included), 1 on DRIFT / PRERELEASE, 2 when any source could
+        not be checked.
     """
     sources = load_manifest() if sources is None else sources
-    behind = errors = 0
+    behind = errors = blocked = 0
     for name, source in sources.items():
         checks = CHECKS.get(name)
         if checks is None:
@@ -333,21 +381,15 @@ def run(fetch: Get = get, sources: t.Mapping[str, Source] | None = None) -> int:
         if all(check.strategy == "static" for check in checks):
             print(f"static     {name} {source.version}: frozen upstream, not checked")
             continue
-        found: list[tuple[Kind, str]] = []
-        failed = False
-        for check in checks:
-            try:
-                found += findings(source, check, fetch)
-            except UpstreamError as exc:
-                print(f"ERROR      {name}: could not check upstream ({check.strategy}): {exc}")
-                failed = True
+        found, failed, warned = _check_source(name, source, checks, fetch)
         for kind, what in found:
             print(f"{kind:<10} {name}: pinned {source.version}, upstream has {what}")
-        if not found and not failed:
+        if not found and not failed and not warned:
             print(f"ok         {name} {source.version}")
         behind += bool(found)
         errors += failed
-    print(f"\n{behind} source(s) behind upstream, {errors} source(s) could not be checked.")
+        blocked += warned
+    print(f"\n{behind} source(s) behind upstream, {errors} source(s) could not be checked, {blocked} check(s) blocked.")
     return 2 if errors else (1 if behind else 0)
 
 

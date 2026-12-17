@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The nightly upstream check prints `WARN` instead of failing when a FatturaPA XSD host (they
+  block GitHub runner IPs) answers HTTP 403: the file is not checked that night and the line stays in the log (and
+  as a run annotation), but the job exits 0. A sha256 change, a 403 from any other host (GitHub API rate limit,
+  Codeberg, docs.peppol.eu), and every other HTTP error still fail it. If both FatturaPA hosts block the runner the pin goes unverified that
+  night (a `WARN` saying so): an accepted blind spot, the XSD changes rarely. The
+  check also sends an honest `User-Agent` naming the project
+  ([#201](https://github.com/letsrevel/euinvoice/issues/201)).
 - The `peppol-bis` pin moves from the untagged commit `806866bd` (3.0.21) to the OpenPeppol tag `3.1.0` (commit
   `35f81dfd`, 2026-12-02). 3.1.0 adds rules to the pinned Schematron: for UBL, exactly-one cardinality rules such as
   R219 and R229 (one `cbc:EndpointID` per buyer and seller); a P0112
