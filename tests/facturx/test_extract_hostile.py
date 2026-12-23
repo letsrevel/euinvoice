@@ -7,6 +7,7 @@ import typing as t
 
 import pypdf
 import pytest
+from _filters import UNREADABLE_FILTERS, hide_brotli
 from hypothesis import HealthCheck, given, settings
 from pypdf.generic import NameObject
 
@@ -41,21 +42,25 @@ def test_pypdf_failure_is_chained() -> None:
 
 
 @pytest.mark.parametrize("target", ["xmp", "attachment"])
-def test_unsupported_stream_filter_is_a_pdf_error(target: str) -> None:
-    # pypdf raises NotImplementedError, not a PyPdfError, for a /Filter it does not know (#204).
+@pytest.mark.parametrize(("name", "cause"), UNREADABLE_FILTERS)
+def test_unreadable_stream_filter_is_a_pdf_error(
+    target: str, name: str, cause: type[Exception], monkeypatch: pytest.MonkeyPatch
+) -> None:
     writer = pypdf.PdfWriter(clone_from=pypdf.PdfReader(io.BytesIO(_source())))
     if target == "xmp":
         found = writer.root_object["/Metadata"]
     else:
         spec = next(iter(writer.attachment_list)).pdf_object
         found = t.cast(pypdf.generic.DictionaryObject, spec["/EF"])["/F"]
-    t.cast(pypdf.generic.StreamObject, found.get_object())[NameObject("/Filter")] = NameObject("/NoSuchDecode")
+    t.cast(pypdf.generic.StreamObject, found.get_object())[NameObject("/Filter")] = NameObject(name)
     out = io.BytesIO()
     writer.write(out)
 
-    with pytest.raises(PdfError, match="cannot read the PDF: NotImplementedError") as excinfo:
+    hide_brotli(monkeypatch)
+
+    with pytest.raises(PdfError, match=f"cannot read the PDF: {cause.__name__}") as excinfo:
         facturx.extract(out.getvalue())
-    assert isinstance(excinfo.value.__cause__, NotImplementedError)
+    assert isinstance(excinfo.value.__cause__, cause)
 
 
 def test_our_own_bug_is_not_reported_as_a_broken_pdf(monkeypatch: pytest.MonkeyPatch) -> None:

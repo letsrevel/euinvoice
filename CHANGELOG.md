@@ -33,8 +33,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- `facturx.embed` and `facturx.extract` raise `PdfError`, not `NotImplementedError`, for a PDF stream with a
-  `/Filter` that pypdf does not implement ([#204](https://github.com/letsrevel/euinvoice/issues/204)).
+- `facturx.embed` and `facturx.extract` raise `PdfError`, not a raw exception, for a PDF that pypdf cannot read for
+  an unsupported stream `/Filter` or a missing optional dependency of pypdf. pypdf 7 also refuses the abbreviated
+  filter names (`/Fl`, `/AHx`, `/A85`, `/LZW`, `/RL`, `/CCF`, `/DCT`) that pypdf 6 decoded with a warning, so such a
+  PDF is now a `PdfError` ([#204](https://github.com/letsrevel/euinvoice/issues/204)).
 - A download that ends before the declared `Content-Length` now raises `ArtifactsNotAvailableError` (CLI exit 2, retryable) instead of an integrity error ([#193](https://github.com/letsrevel/euinvoice/issues/193)).
 - Documentation: the Factur-X levels table says MINIMUM and BASIC WL are extract-only (`parse()` raises `ParseError`).
 

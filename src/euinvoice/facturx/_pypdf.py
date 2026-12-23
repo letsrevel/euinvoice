@@ -7,7 +7,7 @@ their own message, and both read the catalog's XMP packet with :func:`metadata_b
 import typing as t
 
 import pypdf
-from pypdf.errors import PyPdfError
+from pypdf.errors import DependencyError, DeprecationError, PyPdfError
 
 from euinvoice.errors import PdfError
 
@@ -22,8 +22,11 @@ PYPDF_FAILURES: t.Final = (
     AttributeError,
     RecursionError,
     NotImplementedError,  # a stream /Filter pypdf does not implement
+    # pypdf's own exceptions that are not PyPdfError:
+    DependencyError,  # the PDF needs an optional package or program for a filter or cipher
+    DeprecationError,  # an abbreviated filter name such as /Fl, refused since pypdf 7
 )
-"""What pypdf raises on malformed input besides its own ``PyPdfError`` hierarchy (found by byte-mutation fuzzing)."""
+"""What pypdf raises on PDFs it cannot read, within its own ``PyPdfError`` hierarchy and outside it."""
 
 
 def metadata_bytes(reader: pypdf.PdfReader, *, missing: str) -> bytes:
