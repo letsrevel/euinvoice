@@ -26,7 +26,7 @@ attachment both ``factur-y.xml``) is refused; the others fail upstream for their
 Not checked, because a receiver gets what it gets: PDF/A conformance, the catalog ``/AF`` array, the
 ``/AFRelationship`` (``Data``, ``Alternative``, ``Source`` and ``Unspecified`` all occur) and the MIME type.
 
-Hostile input: memory is bounded by pypdf's limits (``pypdf.Configuration``, 75 MB each by default in pypdf 6):
+Hostile input: memory is bounded by pypdf's limits (``pypdf.Configuration``, 75 MB each by default in pypdf 7):
 ``maximum_declared_stream_length`` caps a stream's declared ``/Length``, and ``zlib_maximum_output_length``,
 ``lzw_maximum_output_length`` and ``run_length_maximum_output_length`` cap each decoded ``FlateDecode``, ``LZWDecode``
 and ``RunLengthDecode`` stream. Exceeding one raises pypdf's ``LimitReachedError``, a ``PdfError`` here. Only two

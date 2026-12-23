@@ -7,6 +7,7 @@ import typing as t
 
 import pypdf
 import pytest
+from _filters import UNREADABLE_FILTERS, hide_brotli
 from hypothesis import HealthCheck, given, settings
 from pypdf.generic import NameObject
 
@@ -78,6 +79,22 @@ def test_ascii_hex_encoded_xmp_is_read_and_rewritten_unfiltered() -> None:
     assert str(stream["/Subtype"]) == "/XML"
     conformance = [e.text for e in _xml.parse(stream.get_data()).iter(f"{{{_xml.FACTURX_XMP}}}ConformanceLevel")]
     assert conformance == ["EN 16931"]
+
+
+@pytest.mark.parametrize(("name", "cause"), UNREADABLE_FILTERS)
+def test_unreadable_xmp_filter_is_a_pdf_error(
+    name: str, cause: type[Exception], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def change(writer: pypdf.PdfWriter) -> None:
+        stream = t.cast(pypdf.generic.StreamObject, writer.root_object["/Metadata"].get_object())
+        stream[NameObject("/Filter")] = NameObject(name)
+
+    source = _rewrite(change)
+    hide_brotli(monkeypatch)
+
+    with pytest.raises(PdfError, match=f"cannot read the PDF: {cause.__name__}") as excinfo:
+        facturx.embed(source, _xml_bytes(), profile=_PROFILE)
+    assert isinstance(excinfo.value.__cause__, cause)
 
 
 def test_one_element_file_identifier_is_rejected() -> None:
