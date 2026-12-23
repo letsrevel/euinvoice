@@ -33,11 +33,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `facturx.embed` and `facturx.extract` raise `PdfError`, not `NotImplementedError`, for a PDF stream with a
+  `/Filter` that pypdf does not implement ([#204](https://github.com/letsrevel/euinvoice/issues/204)).
 - A download that ends before the declared `Content-Length` now raises `ArtifactsNotAvailableError` (CLI exit 2, retryable) instead of an integrity error ([#193](https://github.com/letsrevel/euinvoice/issues/193)).
 - Documentation: the Factur-X levels table says MINIMUM and BASIC WL are extract-only (`parse()` raises `ParseError`).
 
 ### Security
 
+- The `[pdf]` extra now requires `pypdf>=7.2.0`, a new pypdf major version and the first release that fixes
+  CVE-2026-150312, which pip-audit reports for 6.21.4; `facturx.extract` reads PDFs from untrusted senders
+  ([#204](https://github.com/letsrevel/euinvoice/issues/204)).
 - The locked dev-tooling dependency `filelock` moves from 4.2.4 to 4.3.3, which fixes the CVEs that failed the nightly `pip-audit` ([#197](https://github.com/letsrevel/euinvoice/issues/197)). Lock-only; nothing changes for library users.
 
 ## [0.2.2] - 2026-10-31
