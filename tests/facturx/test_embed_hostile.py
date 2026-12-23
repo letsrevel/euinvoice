@@ -80,6 +80,17 @@ def test_ascii_hex_encoded_xmp_is_read_and_rewritten_unfiltered() -> None:
     assert conformance == ["EN 16931"]
 
 
+def test_unsupported_xmp_filter_is_a_pdf_error() -> None:
+    # pypdf raises NotImplementedError, not a PyPdfError, for a /Filter it does not know (#204).
+    def change(writer: pypdf.PdfWriter) -> None:
+        stream = t.cast(pypdf.generic.StreamObject, writer.root_object["/Metadata"].get_object())
+        stream[NameObject("/Filter")] = NameObject("/NoSuchDecode")
+
+    with pytest.raises(PdfError, match="cannot read the PDF: NotImplementedError") as excinfo:
+        facturx.embed(_rewrite(change), _xml_bytes(), profile=_PROFILE)
+    assert isinstance(excinfo.value.__cause__, NotImplementedError)
+
+
 def test_one_element_file_identifier_is_rejected() -> None:
     source = re.sub(rb"/ID \[ (<[0-9a-f]+>) <[0-9a-f]+> \]", rb"/ID [ \1 ]", _source())
     assert source != _source()

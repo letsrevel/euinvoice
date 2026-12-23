@@ -13,7 +13,16 @@ from euinvoice.errors import PdfError
 
 __all__ = ["PYPDF_FAILURES", "metadata_bytes"]
 
-PYPDF_FAILURES: t.Final = (PyPdfError, ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError)
+PYPDF_FAILURES: t.Final = (
+    PyPdfError,
+    ValueError,
+    KeyError,
+    IndexError,
+    TypeError,
+    AttributeError,
+    RecursionError,
+    NotImplementedError,  # a stream /Filter pypdf does not implement
+)
 """What pypdf raises on malformed input besides its own ``PyPdfError`` hierarchy (found by byte-mutation fuzzing)."""
 
 
