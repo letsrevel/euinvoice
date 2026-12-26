@@ -194,7 +194,7 @@ def load_trusted_schema(
     """Load an XML Schema from the local artifact cache.
 
     For **trusted local artifacts only** (the pinned, sha256-verified XSDs fetched by
-    ``euinvoice artifacts fetch``), never for user input. The root schema goes through the hardened
+    ``python -m euinvoice artifacts fetch``), never for user input. The root schema goes through the hardened
     parser and must not have a DOCTYPE. Documents it imports or includes are parsed by libxml2 with
     libxml2's own options, not ours. The protection for them is the sha256 pin plus a confining
     resolver: every document or entity libxml2 tries to load (imports, includes, DTDs, external

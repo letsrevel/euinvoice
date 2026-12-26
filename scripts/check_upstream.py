@@ -94,10 +94,11 @@ def _releases(
     return (Check("releases", api=api, repo=repo, tag_prefix=tag_prefix, ignore_tags=ignore_tags),)
 
 
-# Held at 1.3.16 by maintainer decision 2026-10-17 (#142, revisit in #147): the XRechnung 2.6.0 / KoSIT
-# 2026-08-31 rule sets and the pinned Peppol BIS (which ships its own CEN-EN16931-*.sch at 1.3.16) are built
-# on 1.3.16, and 1.3.17 rejects Greek EL VAT ids (ConnectingEurope/eInvoicing-EN16931#532). ponytail: remove
-# ignore_tags from both CEN entries when #147 is resolved.
+# CEN stays at 1.3.16 until validation-1.3.17.1 is published (#142, #147; decision renewed 2026-12-26): 1.3.17
+# rejects Greek EL VAT ids (BR-CO-09, ConnectingEurope/eInvoicing-EN16931#532), which Peppol's GR-R-003
+# requires of Greek suppliers. The fix (commit 07682d71) is merged upstream but not released. The match is on the
+# exact tag, so 1.3.17.1 and every later release still show up as DRIFT. ponytail: remove ignore_tags from both
+# CEN entries when #147 is resolved.
 _CEN_HELD: tuple[str, ...] = ("validation-1.3.17",)
 
 # Every manifest source needs an entry; a missing one is an ERROR, so a new pin cannot go unchecked.
